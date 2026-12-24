@@ -1,0 +1,23 @@
+# Secrets & Environment
+.env
+.env.local
+*.pem
+*.key
+
+# Frontend (Next.js / Node)
+node_modules/
+frontend/.next/
+frontend/out/
+
+# Backend (Python)
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# Infrastructure (Terraform)
+*.tfstate
+*.tfstate.*
+.terraform/
+*.tfvars
