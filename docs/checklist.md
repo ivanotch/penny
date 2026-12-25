@@ -21,9 +21,9 @@
 
 - [x] **5. Write multi-stage Dockerfiles for Next.js and FastAPI**
   - Use slim/alpine base images and `.dockerignore` to keep images small
-- [ ] **6. Orchestrate the full stack locally with `docker-compose.yml`**
+- [x] **6. Orchestrate the full stack locally with `docker-compose.yml`**
   - Run Frontend, Backend, and PostgreSQL with a persistent Docker volume
-- [ ] **7. Add an Nginx reverse proxy container**
+- [x] **7. Add an Nginx reverse proxy container**
   - Route `/` to Next.js and `/api` to FastAPI on a single port
 
 ## Phase 3: Cloud & IaC (AWS + Terraform)
