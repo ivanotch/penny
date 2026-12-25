@@ -12,9 +12,9 @@
   - Use feature branches and pull requests from day one
 - [x] **2. Build core notes CRUD and PWA offline support in Next.js**
   - Add a Web App Manifest, Service Worker, and IndexedDB for offline storage
-- [ ] **3. Build FastAPI backend with PostgreSQL and 1 AI endpoint**
+- [x] **3. Build FastAPI backend with PostgreSQL and 1 AI endpoint**
   - Add a `/health` endpoint and an AI route (e.g., `/summarize` or `/ask`) using an LLM API
-- [ ] **4. Write basic automated tests**
+- [x] **4. Write basic automated tests**
   - At least 2–3 `pytest` tests for FastAPI so your CI pipeline has real checks to run
 
 ## Phase 2: Containerization (Docker)
