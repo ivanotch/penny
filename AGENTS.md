@@ -18,7 +18,7 @@ Build **Penny**, a lean offline-first AI notes Progressive Web App (PWA), strict
 
 ## Current Status
 - [x] Step 1: Monorepo created on GitHub with root `.gitignore`
-- [ ] Step 2 (Current): Lean Notes CRUD + Web App Manifest + Service Worker + IndexedDB on branch `feat/frontend-notes-pwa`
+- [x] Step 2 (Current): Lean Notes CRUD + Web App Manifest + Service Worker + IndexedDB on branch `feat/frontend-notes-pwa`
 - [ ] Steps 3–16: FastAPI + AI + pytest -> Docker/Compose/Nginx -> AWS/Terraform/HTTPS -> GitHub Actions -> Prometheus/Grafana -> README
 
 ## How to Help Me (Important)

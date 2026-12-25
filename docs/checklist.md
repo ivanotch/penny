@@ -10,7 +10,7 @@
 
 - [x] **1. Set up a monorepo in GitHub (`frontend/` + `backend/`)**
   - Use feature branches and pull requests from day one
-- [ ] **2. Build core notes CRUD and PWA offline support in Next.js**
+- [x] **2. Build core notes CRUD and PWA offline support in Next.js**
   - Add a Web App Manifest, Service Worker, and IndexedDB for offline storage
 - [ ] **3. Build FastAPI backend with PostgreSQL and 1 AI endpoint**
   - Add a `/health` endpoint and an AI route (e.g., `/summarize` or `/ask`) using an LLM API
