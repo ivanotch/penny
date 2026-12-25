@@ -19,7 +19,7 @@
 
 ## Phase 2: Containerization (Docker)
 
-- [ ] **5. Write multi-stage Dockerfiles for Next.js and FastAPI**
+- [x] **5. Write multi-stage Dockerfiles for Next.js and FastAPI**
   - Use slim/alpine base images and `.dockerignore` to keep images small
 - [ ] **6. Orchestrate the full stack locally with `docker-compose.yml`**
   - Run Frontend, Backend, and PostgreSQL with a persistent Docker volume
