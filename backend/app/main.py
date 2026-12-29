@@ -1,15 +1,18 @@
 import logging
+import time
 from contextlib import asynccontextmanager
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, HTTPException, Response, status
 from fastapi.middleware.cors import CORSMiddleware
+from prometheus_fastapi_instrumentator import Instrumentator
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from app.ai import summarize_text
 from app.config import settings
 from app.database import Base, engine, get_db
+from app.metrics import AI_LATENCY_SECONDS, AI_REQUESTS_TOTAL, AI_TOKENS_TOTAL
 from app.models import Note
 from app.schemas import (
     NoteCreate,
@@ -39,6 +42,10 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+Instrumentator().instrument(app).expose(
+    app, endpoint="/metrics", include_in_schema=False
+)
+
 
 
 @app.get("/health")
@@ -103,6 +110,38 @@ def delete_note(note_id: str, db: DbSession):
 
 @app.post("/api/ai/summarize", response_model=SummarizeResponse)
 def summarize_note(payload: SummarizeRequest):
+    model_name = settings.gemini_model
+    start = time.perf_counter()
+    try:
+        summary, tokens_used = summarize_text(payload.content)
+    except ValueError as exc:
+        AI_REQUESTS_TOTAL.labels(model=model_name, status="config_error").inc()
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)
+        ) from exc
+    except Exception as exc:
+        AI_REQUESTS_TOTAL.labels(model=model_name, status="error").inc()
+        AI_LATENCY_SECONDS.labels(model=model_name).observe(
+            time.perf_counter() - start
+        )
+        logger.exception("Gemini summarize call failed")
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="LLM request failed",
+        ) from exc
+
+    AI_REQUESTS_TOTAL.labels(model=model_name, status="success").inc()
+    AI_TOKENS_TOTAL.labels(model=model_name).inc(tokens_used)
+    AI_LATENCY_SECONDS.labels(model=model_name).observe(
+        time.perf_counter() - start
+    )
+
+    return SummarizeResponse(
+        summary=summary,
+        model=model_name,
+        tokens_used=tokens_used,
+    )
+
     try:
         summary, tokens_used = summarize_text(payload.content)
     except ValueError as exc:
