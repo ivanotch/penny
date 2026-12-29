@@ -1,0 +1,178 @@
+name: Build, Scan & Push Docker Images
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  docker:
+    name: Docker Build & Trivy (${{ matrix.service }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [backend, frontend]
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Derive lowercase GHCR image name and short SHA
+        id: meta
+        run: |
+          OWNER=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
+          SHORT_SHA="${GITHUB_SHA::7}"
+          echo "image=ghcr.io/${OWNER}/penny-${{ matrix.service }}" >> "$GITHUB_OUTPUT"
+          echo "short_sha=${SHORT_SHA}" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build image locally for scanning
+        uses: docker/build-push-action@v6
+        with:
+          context: ./${{ matrix.service }}
+          file: ./${{ matrix.service }}/Dockerfile
+          platforms: linux/amd64
+          load: true
+          push: false
+          tags: |
+            ${{ steps.meta.outputs.image }}:sha-${{ steps.meta.outputs.short_sha }}
+            ${{ steps.meta.outputs.image }}:latest
+          cache-from: type=gha,scope=${{ matrix.service }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.service }}
+
+      - name: Scan built image with Trivy
+        run: |
+          docker run --rm \
+            -v /var/run/docker.sock:/var/run/docker.sock \
+            ghcr.io/aquasecurity/trivy:latest image \
+            --format table \
+            --exit-code 1 \
+            --ignore-unfixed \
+            --scanners vuln \
+            --severity CRITICAL,HIGH \
+            "${{ steps.meta.outputs.image }}:sha-${{ steps.meta.outputs.short_sha }}"
+
+      - name: Log in to GitHub Container Registry (GHCR)
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Push verified images to GHCR
+        if: github.event_name != 'pull_request'
+        run: |
+          docker push "${{ steps.meta.outputs.image }}:sha-${{ steps.meta.outputs.short_sha }}"
+          docker push "${{ steps.meta.outputs.image }}:latest"
+
+
+  deploy:
+    name: Deploy to AWS EC2
+    needs: docker
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up SSH key
+        run: |
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "${{ secrets.EC2_SSH_KEY }}" > ~/.ssh/penny_deploy
+          chmod 600 ~/.ssh/penny_deploy
+
+      - name: Allow GitHub runner IP on port 22 temporarily
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: ap-southeast-1
+        run: |
+          RUNNER_IP=$(curl -fsS https://checkip.amazonaws.com)
+          echo "RUNNER_IP=${RUNNER_IP}" >> "$GITHUB_ENV"
+          aws ec2 authorize-security-group-ingress \
+            --group-id "${{ secrets.EC2_SG_ID }}" \
+            --protocol tcp \
+            --port 22 \
+            --cidr "${RUNNER_IP}/32"
+          sleep 3
+
+      - name: Upload production config and secrets to EC2
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          OWNER=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
+          SHORT_SHA="${GITHUB_SHA::7}"
+
+          umask 077
+          cat <<EOF > .env.prod
+          IMAGE_REGISTRY_PREFIX=ghcr.io/${OWNER}
+          IMAGE_TAG=sha-${SHORT_SHA}
+          POSTGRES_USER=penny
+          POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+          POSTGRES_DB=penny
+          GEMINI_API_KEY=${GEMINI_API_KEY}
+          EOF
+
+          scp -i ~/.ssh/penny_deploy -o StrictHostKeyChecking=accept-new -o ConnectTimeout=15 \
+            docker-compose.prod.yml "ubuntu@${EC2_HOST}:/opt/penny/docker-compose.prod.yml"
+          scp -i ~/.ssh/penny_deploy -o StrictHostKeyChecking=accept-new -o ConnectTimeout=15 \
+            nginx/prod.conf "ubuntu@${EC2_HOST}:/opt/penny/nginx/prod.conf"
+          scp -i ~/.ssh/penny_deploy -o StrictHostKeyChecking=accept-new -o ConnectTimeout=15 \
+            .env.prod "ubuntu@${EC2_HOST}:/opt/penny/.env"
+          rm -f .env.prod
+
+      - name: Pull verified GHCR images and restart stack on EC2
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          GHCR_USER: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          printf '%s' "${GHCR_TOKEN}" | ssh -i ~/.ssh/penny_deploy -o StrictHostKeyChecking=accept-new \
+            "ubuntu@${EC2_HOST}" "docker login ghcr.io -u '${GHCR_USER}' --password-stdin"
+
+          ssh -i ~/.ssh/penny_deploy -o StrictHostKeyChecking=accept-new "ubuntu@${EC2_HOST}" <<'REMOTE'
+            set -euo pipefail
+            cd /opt/penny
+            chmod 600 .env
+            docker compose -f docker-compose.prod.yml pull
+            docker compose -f docker-compose.prod.yml up -d --remove-orphans
+            docker logout ghcr.io
+            docker image prune -f
+            docker compose -f docker-compose.prod.yml ps
+          REMOTE
+
+      - name: Verify live HTTPS health check
+        run: |
+          curl -fsS --retry 10 --retry-delay 3 --retry-all-errors \
+            https://penny-notes.duckdns.org/health
+
+      - name: Revoke GitHub runner IP from port 22
+        if: always() && env.RUNNER_IP != ''
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: ap-southeast-1
+        run: |
+          aws ec2 revoke-security-group-ingress \
+            --group-id "${{ secrets.EC2_SG_ID }}" \
+            --protocol tcp \
+            --port 22 \
+            --cidr "${{ env.RUNNER_IP }}/32"

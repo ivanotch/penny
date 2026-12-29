@@ -41,9 +41,9 @@
 
 - [x] **12. Create a GitHub Actions CI workflow on pull requests**
   - Run linters, `pytest`, and Next.js build checks automatically
-- [ ] **13. Automate Docker builds, Trivy security scans, and registry pushes**
+- [x] **13. Automate Docker builds, Trivy security scans, and registry pushes**
   - Tag images with the Git commit SHA and push to Docker Hub or GHCR
-- [ ] **14. Automate deployment (CD) to AWS EC2 on merge to `main`**
+- [x] **14. Automate deployment (CD) to AWS EC2 on merge to `main`**
   - Use GitHub Secrets for SSH keys and LLM API keys; pull and restart containers
 
 ## Phase 5: Observability & Portfolio Polish
