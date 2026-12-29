@@ -34,7 +34,7 @@
   - Open ports `80`/`443` to the web and port `22` (SSH) to your IP only
 - [x] **10. Automate server bootstrap with a Linux `user_data` Bash script**
   - Auto-install Docker and Docker Compose on first boot without manual SSH setup
-- [ ] **11. Enable HTTPS with a free domain (e.g., DuckDNS) and Let's Encrypt**
+- [x] **11. Enable HTTPS with a free domain (e.g., DuckDNS) and Let's Encrypt**
   - Required for PWA Service Workers to install and run offline
 
 ## Phase 4: CI/CD Automation (GitHub Actions)
