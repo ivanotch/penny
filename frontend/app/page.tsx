@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState, FormEvent } from "react";
+import { useEffect, useState, useSyncExternalStore, FormEvent} from "react";
+
 import {
   Note,
   getAllNotes,
@@ -9,6 +10,24 @@ import {
   deleteNote,
 } from "@/lib/db";
 
+function subscribeOnlineStatus(callback: () => void) {
+  window.addEventListener("online", callback);
+  window.addEventListener("offline", callback);
+  return () => {
+    window.removeEventListener("online", callback);
+    window.removeEventListener("offline", callback);
+  };
+}
+
+function getOnlineSnapshot() {
+  return navigator.onLine;
+}
+
+function getServerOnlineSnapshot() {
+  return true;
+}
+
+
 export default function HomePage() {
   const [notes, setNotes] = useState<Note[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -16,7 +35,6 @@ export default function HomePage() {
   const [content, setContent] = useState("");
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
-  const [isOnline, setIsOnline] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   // Load notes from IndexedDB on mount
@@ -47,21 +65,12 @@ export default function HomePage() {
     };
   }, []);
 
-  // Track browser online/offline status safely after hydration
-  useEffect(() => {
-    setIsOnline(navigator.onLine);
+  const isOnline = useSyncExternalStore(
+  subscribeOnlineStatus,
+  getOnlineSnapshot,
+  getServerOnlineSnapshot
+);
 
-    const handleOnline = () => setIsOnline(true);
-    const handleOffline = () => setIsOnline(false);
-
-    window.addEventListener("online", handleOnline);
-    window.addEventListener("offline", handleOffline);
-
-    return () => {
-      window.removeEventListener("online", handleOnline);
-      window.removeEventListener("offline", handleOffline);
-    };
-  }, []);
 
   function handleSelectNote(note: Note) {
     setSelectedId(note.id);

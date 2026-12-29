@@ -39,7 +39,7 @@
 
 ## Phase 4: CI/CD Automation (GitHub Actions)
 
-- [ ] **12. Create a GitHub Actions CI workflow on pull requests**
+- [x] **12. Create a GitHub Actions CI workflow on pull requests**
   - Run linters, `pytest`, and Next.js build checks automatically
 - [ ] **13. Automate Docker builds, Trivy security scans, and registry pushes**
   - Tag images with the Git commit SHA and push to Docker Hub or GHCR
