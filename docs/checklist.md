@@ -48,7 +48,7 @@
 
 ## Phase 5: Observability & Portfolio Polish
 
-- [ ] **15. Add Prometheus and Grafana for system and AI monitoring**
+- [x] **15. Add Prometheus and Grafana for system and AI monitoring**
   - Track CPU/RAM, API latency, error rates, and LLM token usage
 - [ ] **16. Write a recruiter-ready `README.md`**
   - Include an architecture diagram, live demo URL, and a "Challenges & Fixes" log
