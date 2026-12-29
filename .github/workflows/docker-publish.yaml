@@ -54,14 +54,16 @@ jobs:
           cache-to: type=gha,mode=max,scope=${{ matrix.service }}
 
       - name: Scan built image with Trivy
-        uses: aquasecurity/trivy-action@0.28.0
-        with:
-          image-ref: "${{ steps.meta.outputs.image }}:sha-${{ steps.meta.outputs.short_sha }}"
-          format: "table"
-          exit-code: "1"
-          ignore-unfixed: true
-          vuln-type: "os,library"
-          severity: "CRITICAL,HIGH"
+        run: |
+          docker run --rm \
+            -v /var/run/docker.sock:/var/run/docker.sock \
+            ghcr.io/aquasecurity/trivy:latest image \
+            --format table \
+            --exit-code 1 \
+            --ignore-unfixed \
+            --scanners vuln \
+            --severity CRITICAL,HIGH \
+            "${{ steps.meta.outputs.image }}:sha-${{ steps.meta.outputs.short_sha }}"
 
       - name: Log in to GitHub Container Registry (GHCR)
         if: github.event_name != 'pull_request'
