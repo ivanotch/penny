@@ -18,5 +18,5 @@ variable "public_key_path" {
 
 variable "allowed_ssh_cidr" {
   description = "Your public IPv4 address in CIDR notation (e.g., 203.0.113.10/32)"
-  type        = string  
+  type        = string
 }

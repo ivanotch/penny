@@ -32,7 +32,7 @@
   - Set up an IAM user for Terraform and a $1 AWS Budget billing alert
 - [x] **9. Provision an Ubuntu EC2 instance and Security Group with Terraform**
   - Open ports `80`/`443` to the web and port `22` (SSH) to your IP only
-- [ ] **10. Automate server bootstrap with a Linux `user_data` Bash script**
+- [x] **10. Automate server bootstrap with a Linux `user_data` Bash script**
   - Auto-install Docker and Docker Compose on first boot without manual SSH setup
 - [ ] **11. Enable HTTPS with a free domain (e.g., DuckDNS) and Let's Encrypt**
   - Required for PWA Service Workers to install and run offline
