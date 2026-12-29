@@ -1,4 +1,7 @@
+import logging
 from contextlib import asynccontextmanager
+from typing import Annotated
+
 from fastapi import Depends, FastAPI, HTTPException, Response, status
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import select, text
@@ -15,8 +18,10 @@ from app.schemas import (
     SummarizeRequest,
     SummarizeResponse,
 )
-import logging
+
 logger = logging.getLogger(__name__)
+DbSession = Annotated[Session, Depends(get_db)]
+
 
 
 @asynccontextmanager
@@ -38,7 +43,7 @@ app.add_middleware(
 
 @app.get("/health")
 @app.get("/api/health")
-def health_check(db: Session = Depends(get_db)):
+def health_check(db: DbSession):
     try:
         db.execute(text("SELECT 1"))
     except Exception as exc:
@@ -50,13 +55,13 @@ def health_check(db: Session = Depends(get_db)):
 
 
 @app.get("/api/notes", response_model=list[NoteResponse])
-def list_notes(db: Session = Depends(get_db)):
+def list_notes(db: DbSession):
     stmt = select(Note).order_by(Note.updated_at.desc())
     return list(db.scalars(stmt).all())
 
 
 @app.post("/api/notes", response_model=NoteResponse, status_code=status.HTTP_201_CREATED)
-def create_note(payload: NoteCreate, db: Session = Depends(get_db)):
+def create_note(payload: NoteCreate, db: DbSession):
     title = payload.title.strip() or "Untitled note"
     note_data = {"title": title, "content": payload.content}
     if payload.id:
@@ -70,7 +75,7 @@ def create_note(payload: NoteCreate, db: Session = Depends(get_db)):
 
 
 @app.put("/api/notes/{note_id}", response_model=NoteResponse)
-def update_note(note_id: str, payload: NoteUpdate, db: Session = Depends(get_db)):
+def update_note(note_id: str, payload: NoteUpdate, db: DbSession):
     note = db.get(Note, note_id)
     if not note:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Note not found")
@@ -86,7 +91,7 @@ def update_note(note_id: str, payload: NoteUpdate, db: Session = Depends(get_db)
 
 
 @app.delete("/api/notes/{note_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_note(note_id: str, db: Session = Depends(get_db)):
+def delete_note(note_id: str, db: DbSession):
     note = db.get(Note, note_id)
     if not note:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Note not found")
